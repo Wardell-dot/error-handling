@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Error Handling</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Outfit:wght@300;400;600;700;800&display=swap"
+        rel="stylesheet" />
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #07080d;
+            --surface: #0e0f17;
+            --panel: #12131e;
+            --border: #1c1d2e;
+            --border-hi: #2a2b42;
+            --accent: #00e5ff;
+            --accent-dim: rgba(0, 229, 255, 0.08);
+            --accent-mid: rgba(0, 229, 255, 0.18);
+            --success: #00e5a0;
+            --warn: #ffc560;
+            --error: #ff4d6d;
+            --text: #dde1f0;
+            --muted: #4a4d6a;
+            --subtle: #22243a;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::after {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 0, 0, 0.03) 2px,
+                    rgba(0, 0, 0, 0.03) 4px);
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: -20vh;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80vw;
+            height: 60vh;
+            background: radial-gradient(ellipse, rgba(0, 229, 255, 0.04) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 56px 24px 80px;
+        }
+
+        /* ── HEADER ── */
+        header {
+            margin-bottom: 60px;
+        }
+
+        .eyebrow {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .eyebrow::before {
+            content: '';
+            display: block;
+            width: 24px;
+            height: 1px;
+            background: var(--accent);
+        }
+
+        h1 {
+            font-size: clamp(36px, 6vw, 64px);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.03em;
+            color: #fff;
+        }
+
+        h1 .dim {
+            color: var(--muted);
+            font-weight: 300;
+        }
+
+        .header-meta {
+            margin-top: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+            border: 1px solid var(--border);
+            padding: 4px 10px;
+            border-radius: 2px;
+        }
+
+        /* ── GRID ── */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+        }
+
+        @media (max-width: 680px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* ── PANELS ── */
+        .panel {
+            background: var(--panel);
+            padding: 32px;
+            position: relative;
+            transition: background 0.2s;
+        }
+
+        .panel:hover {
+            background: #13141f;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 40px;
+            height: 40px;
+            border-top: 1px solid var(--border-hi);
+            border-right: 1px solid var(--border-hi);
+            pointer-events: none;
+        }
+
+        .panel-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 6px;
+        }
+
+        .panel-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 8px;
+            letter-spacing: -0.01em;
+        }
+
+        .panel-desc {
+            font-size: 13px;
+            color: var(--muted);
+            line-height: 1.65;
+            margin-bottom: 24px;
+        }
+
+        .panel-desc code {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: var(--accent);
+            background: var(--accent-dim);
+            padding: 1px 5px;
+            border-radius: 2px;
+        }
+
+        /* ── FORM ELEMENTS ── */
+        .field {
+            margin-bottom: 16px;
+        }
+
+        .field-label {
+            display: block;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 7px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px 14px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 0;
+            color: var(--text);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.15s, background 0.15s;
+            -webkit-appearance: none;
+            appearance: none;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: var(--accent);
+            background: rgba(0, 229, 255, 0.03);
+        }
+
+        input::placeholder {
+            color: var(--muted);
+        }
+
+        select option {
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        /* ── BUTTONS ── */
+        .btn {
+            width: 100%;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 0;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .btn:active {
+            transform: scale(0.99);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            background: #33ecff;
+        }
+
+        .btn-error {
+            background: transparent;
+            color: var(--error);
+            border: 1px solid var(--error);
+        }
+
+        .btn-error:hover {
+            background: rgba(255, 77, 109, 0.07);
+        }
+
+        .btn-success {
+            background: transparent;
+            color: var(--success);
+            border: 1px solid var(--success);
+        }
+
+        .btn-success:hover {
+            background: rgba(0, 229, 160, 0.07);
+        }
+
+        /* ── RESULTS ── */
+        .result {
+            margin-top: 14px;
+            padding: 12px 14px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            line-height: 1.8;
+            border-left: 2px solid transparent;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .result.ok {
+            border-color: var(--success);
+            background: rgba(0, 229, 160, 0.05);
+            color: var(--success);
+        }
+
+        .result.fail {
+            border-color: var(--error);
+            background: rgba(255, 77, 109, 0.05);
+            color: var(--error);
+        }
+
+        .result.warn {
+            border-color: var(--warn);
+            background: rgba(255, 197, 96, 0.05);
+            color: var(--warn);
+        }
+
+        .result.info {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+            color: var(--accent);
+        }
+
+        /* ── STEPS ── */
+        .steps {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin: 16px 0;
+        }
+
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 9px 12px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: var(--muted);
+            transition: all 0.25s;
+        }
+
+        .step-num {
+            width: 20px;
+            height: 20px;
+            border: 1px solid currentColor;
+            display: grid;
+            place-items: center;
+            font-size: 10px;
+            font-weight: 600;
+            flex-shrink: 0;
+            border-radius: 2px;
+        }
+
+        .step.loading {
+            border-color: var(--warn);
+            color: var(--warn);
+        }
+
+        .step.done {
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        .step.errored {
+            border-color: var(--error);
+            color: var(--error);
+        }
+
+        /* ── NOTE ── */
+        .note {
+            margin-top: 18px;
+            padding: 14px 16px;
+            border-left: 2px solid var(--border-hi);
+            background: var(--surface);
+        }
+
+        .note-title {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .note p {
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.7;
+        }
+
+        .note code {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: var(--accent);
+            background: var(--accent-dim);
+            padding: 1px 4px;
+        }
+
+        /* ── CONSOLE ── */
+        .console-wrap {
+            grid-column: 1 / -1;
+            background: var(--bg);
+        }
+
+        .console-bar {
+            background: var(--surface);
+            padding: 12px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .console-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .traffic {
+            display: flex;
+            gap: 6px;
+        }
+
+        .traffic span {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+        }
+
+        .t-r {
+            background: #ff5f57;
+        }
+
+        .t-y {
+            background: #febc2e;
+        }
+
+        .t-g {
+            background: #28c840;
+        }
+
+        .console-title {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .console-clear {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+            background: none;
+            border: 1px solid var(--border);
+            padding: 3px 10px;
+            cursor: pointer;
+            transition: color 0.15s, border-color 0.15s;
+        }
+
+        .console-clear:hover {
+            color: var(--text);
+            border-color: var(--border-hi);
+        }
+
+        .console-body {
+            background: #060710;
+            padding: 16px 20px;
+            min-height: 200px;
+            max-height: 280px;
+            overflow-y: auto;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            line-height: 1.9;
+        }
+
+        .console-body::-webkit-scrollbar {
+            width: 3px;
+        }
+
+        .console-body::-webkit-scrollbar-thumb {
+            background: var(--border-hi);
+        }
+
+        .log-line {
+            display: flex;
+            gap: 12px;
+            align-items: baseline;
+            padding: 1px 0;
+            animation: slideIn 0.15s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-4px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .log-badge {
+            font-size: 9px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            padding: 1px 5px;
+            border-radius: 1px;
+            flex-shrink: 0;
+            width: 44px;
+            text-align: center;
+        }
+
+        .badge-log {
+            background: rgba(168, 184, 255, 0.1);
+            color: #a8b8ff;
+        }
+
+        .badge-warn {
+            background: rgba(255, 197, 96, 0.1);
+            color: var(--warn);
+        }
+
+        .badge-error {
+            background: rgba(255, 77, 109, 0.1);
+            color: var(--error);
+        }
+
+        .badge-ok {
+            background: rgba(0, 229, 160, 0.1);
+            color: var(--success);
+        }
+
+        .badge-info {
+            background: rgba(0, 229, 255, 0.1);
+            color: var(--accent);
+        }
+
+        .log-text {
+            color: var(--text);
+            opacity: 0.7;
+            flex: 1;
+            word-break: break-all;
+        }
+
+        .empty-log {
+            color: var(--muted);
+            font-size: 11px;
+            padding: 60px 0;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrapper">
+
+        <header>
+            <div class="eyebrow">Error Handling</div>
+            <h1>Errors <span class="dim">don't</span><br>scare us.</h1>
+            <div class="header-meta">
+                <span class="tag">try / catch</span>
+                <span class="tag">finally</span>
+                <span class="tag">async errors</span>
+                <span class="tag">custom throw</span>
+                <span class="tag">console methods</span>
+            </div>
+        </header>
+
+        <div class="grid">
+
+            <!-- MODULE 01 -->
+            <div class="panel">
+                <div class="panel-label">Module 01</div>
+                <div class="panel-title">Form Validator</div>
+                <div class="panel-desc">
+                    Classic <code>try / catch</code> pattern. Each field throws a custom error with a clear message when
+                    validation fails.
+                </div>
+                <div class="field">
+                    <label class="field-label">Name</label>
+                    <input type="text" id="val-name" placeholder="Enter your name" />
+                </div>
+                <div class="field">
+                    <label class="field-label">Email</label>
+                    <input type="text" id="val-email" placeholder="you@domain.com" />
+                </div>
+                <div class="field">
+                    <label class="field-label">Age</label>
+                    <input type="text" id="val-age" placeholder="e.g. 25" />
+                </div>
+                <button class="btn btn-primary" onclick="validateForm()">Run Validation</button>
+                <div class="result" id="val-result"></div>
+            </div>
+
+            <!-- MODULE 02 -->
+            <div class="panel">
+                <div class="panel-label">Module 02</div>
+                <div class="panel-title">Division Machine</div>
+                <div class="panel-desc">
+                    JavaScript returns <code>Infinity</code> for division by zero — not an error. We use
+                    <code>throw</code> to enforce our own rules.
+                </div>
+                <div class="field">
+                    <label class="field-label">First Number</label>
+                    <input type="text" id="div-a" placeholder="e.g. 100" />
+                </div>
+                <div class="field">
+                    <label class="field-label">Second Number — try zero</label>
+                    <input type="text" id="div-b" placeholder="e.g. 0" />
+                </div>
+                <button class="btn btn-error" onclick="safeDivide()">Divide</button>
+                <div class="result" id="div-result"></div>
+                <div class="note">
+                    <div class="note-title">What's happening</div>
+                    <p>We manually <code>throw new Error()</code> to create a custom error with a meaningful message
+                        instead of silently returning a bad value.</p>
+                </div>
+            </div>
+
+            <!-- MODULE 03 -->
+            <div class="panel">
+                <div class="panel-label">Module 03</div>
+                <div class="panel-title">Async Error Catcher</div>
+                <div class="panel-desc">
+                    <code>try / catch</code> with <code>async/await</code>. A 404 does not throw automatically — you
+                    must check <code>response.ok</code>.
+                </div>
+                <div class="field">
+                    <label class="field-label">Scenario</label>
+                    <select id="async-choice">
+                        <option value="ok">Success — real GitHub user</option>
+                        <option value="notfound">404 — user does not exist</option>
+                        <option value="badurl">Network crash — bad URL</option>
+                    </select>
+                </div>
+                <button class="btn btn-success" onclick="fetchData()">Fetch Data</button>
+                <div class="steps">
+                    <div class="step" id="step1">
+                        <div class="step-num">1</div> Sending request
+                    </div>
+                    <div class="step" id="step2">
+                        <div class="step-num">2</div> Checking response status
+                    </div>
+                    <div class="step" id="step3">
+                        <div class="step-num">3</div> Parsing JSON
+                    </div>
+                </div>
+                <div class="result" id="async-result"></div>
+            </div>
+
+            <!-- MODULE 04 -->
+            <div class="panel">
+                <div class="panel-label">Module 04</div>
+                <div class="panel-title">The Finally Block</div>
+                <div class="panel-desc">
+                    <code>finally</code> always runs — whether the <code>try</code> succeeded or <code>catch</code>
+                    triggered. Use it for cleanup.
+                </div>
+                <div class="field">
+                    <label class="field-label">Password — hint: the word "correct"</label>
+                    <input type="password" id="pwd-input" placeholder="Enter password" />
+                </div>
+                <button class="btn btn-primary" onclick="checkPassword()">Authenticate</button>
+                <div class="result" id="pwd-result"></div>
+                <div class="note">
+                    <div class="note-title">Why finally matters</div>
+                    <p>Think of it as a door that always closes behind you — pass or fail. Use it to clear inputs, reset
+                        loaders, and write audit logs.</p>
+                </div>
+            </div>
+
+            <!-- CONSOLE -->
+            <div class="console-wrap">
+                <div class="console-bar">
+                    <div class="console-bar-left">
+                        <div class="traffic">
+                            <span class="t-r"></span>
+                            <span class="t-y"></span>
+                            <span class="t-g"></span>
+                        </div>
+                        <span class="console-title">Output Console</span>
+                    </div>
+                    <button class="console-clear" onclick="clearConsole()">Clear</button>
+                </div>
+                <div class="console-body" id="console-body">
+                    <div class="empty-log" id="console-empty">// Interact with any module above to see output here.
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // ─────────────────────────────────────────────
+        // CONSOLE LOGGER
+        // ─────────────────────────────────────────────
+
+        function logToConsole(type, message) {
+            const body = document.getElementById('console-body');
+            const empty = document.getElementById('console-empty');
+            if (empty) empty.remove();
+
+            const line = document.createElement('div');
+            line.className = 'log-line';
+
+            const badge = document.createElement('span');
+            badge.className = `log-badge badge-${type}`;
+            badge.textContent = type.toUpperCase();
+
+            const text = document.createElement('span');
+            text.className = 'log-text';
+            text.textContent = message;
+
+            line.appendChild(badge);
+            line.appendChild(text);
+            body.appendChild(line);
+            body.scrollTop = body.scrollHeight;
+        }
+
+        function clearConsole() {
+            const body = document.getElementById('console-body');
+            body.innerHTML = '<div class="empty-log" id="console-empty">// Console cleared.</div>';
+        }
+
+        function showResult(id, type, html) {
+            const box = document.getElementById(id);
+            box.className = `result show ${type}`;
+            box.innerHTML = html;
+        }
+
+        // ─────────────────────────────────────────────
+        // MODULE 01 — Form Validator
+        // ─────────────────────────────────────────────
+
+        function validateForm() {
+            logToConsole('log', 'validateForm() — starting checks...');
+
+            try {
+                const name = document.getElementById('val-name').value.trim();
+                const email = document.getElementById('val-email').value.trim();
+                const age = parseInt(document.getElementById('val-age').value);
+
+                if (name === '') {
+                    throw new Error('Name cannot be empty');
+                }
+
+                if (!email.includes('@') || !email.includes('.')) {
+                    throw new Error('Email address is not valid');
+                }
+
+                if (isNaN(age)) {
+                    throw new Error('Age must be a number');
+                }
+
+                if (age < 1 || age > 120) {
+                    throw new Error(`Age "${age}" is outside a realistic range`);
+                }
+
+                logToConsole('ok', `Valid — name: ${name}, email: ${email}, age: ${age}`);
+                showResult('val-result', 'ok', `All fields passed. Welcome, <strong>${name}</strong>.`);
+
+            } catch (error) {
+                logToConsole('error', `Validation failed — ${error.message}`);
+                showResult('val-result', 'fail', `<strong>Failed:</strong> ${error.message}`);
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        // MODULE 02 — Safe Division
+        // ─────────────────────────────────────────────
+
+        function safeDivide() {
+            logToConsole('log', 'safeDivide() called...');
+
+            try {
+                const a = parseFloat(document.getElementById('div-a').value);
+                const b = parseFloat(document.getElementById('div-b').value);
+
+                if (isNaN(a) || isNaN(b)) {
+                    throw new Error('Both inputs must be numbers');
+                }
+
+                if (b === 0) {
+                    throw new Error('Division by zero is not allowed');
+                }
+
+                const result = a / b;
+                logToConsole('ok', `${a} / ${b} = ${result}`);
+                showResult('div-result', 'ok', `<strong>${a} / ${b} = ${result}</strong>`);
+
+            } catch (error) {
+                logToConsole('error', error.message);
+                showResult('div-result', 'fail', `<strong>Error:</strong> ${error.message}`);
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        // MODULE 03 — Async Error Catcher
+        // ─────────────────────────────────────────────
+
+        async function fetchData() {
+            const choice = document.getElementById('async-choice').value;
+            const stepIds = ['step1', 'step2', 'step3'];
+
+            stepIds.forEach(id => { document.getElementById(id).className = 'step'; });
+            showResult('async-result', 'info', 'Requesting...');
+            logToConsole('log', `fetchData() — scenario: ${choice}`);
+
+            try {
+                setStep('step1', 'loading');
+
+                let url;
+                if (choice === 'ok') url = 'https://api.github.com/users/torvalds';
+                if (choice === 'notfound') url = 'https://api.github.com/users/xxxxxthisusercannotexistxxxxx';
+                if (choice === 'badurl') url = 'https://notareal-domain-xyz-fail.io/api';
+
+                logToConsole('info', `GET ${url}`);
+                const response = await fetch(url);
+                setStep('step1', 'done');
+
+                // A 404 does NOT throw on its own — we check response.ok
+                setStep('step2', 'loading');
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status} — ${response.statusText}`);
+                }
+                setStep('step2', 'done');
+
+                setStep('step3', 'loading');
+                const data = await response.json();
+                setStep('step3', 'done');
+
+                logToConsole('ok', `Received — login: ${data.login}, repos: ${data.public_repos}`);
+                showResult('async-result', 'ok',
+                    `<strong>${data.name || data.login}</strong><br>
+         ${data.public_repos} public repos &nbsp;&middot;&nbsp; ${data.followers} followers`
+                );
+
+            } catch (error) {
+                logToConsole('error', `Fetch failed — ${error.message}`);
+                showResult('async-result', 'fail', `<strong>Caught:</strong> ${error.message}`);
+
+                stepIds.forEach(id => {
+                    if (document.getElementById(id).className.includes('loading')) {
+                        setStep(id, 'errored');
+                    }
+                });
+            }
+        }
+
+        function setStep(id, state) {
+            document.getElementById(id).className = `step ${state}`;
+        }
+
+        // ─────────────────────────────────────────────
+        // MODULE 04 — Finally Block
+        // ─────────────────────────────────────────────
+
+        let attempts = 0;
+
+        function checkPassword() {
+            const input = document.getElementById('pwd-input');
+            logToConsole('log', `checkPassword() — attempt ${attempts + 1}`);
+
+            try {
+                attempts++;
+
+                if (input.value === '') {
+                    throw new Error('Password field is empty');
+                }
+
+                if (input.value !== 'correct') {
+                    throw new Error('Incorrect password');
+                }
+
+                logToConsole('ok', 'Authentication passed');
+                showResult('pwd-result', 'ok', 'Access granted.');
+
+            } catch (error) {
+                logToConsole('error', `Auth failed — ${error.message}`);
+                showResult('pwd-result', 'fail', `<strong>Denied:</strong> ${error.message}`);
+
+            } finally {
+                // Always runs — success or failure
+                input.value = '';
+                logToConsole('warn', `finally — input cleared. Total attempts: ${attempts}`);
+            }
+        }
+    </script>
+</body>
+
+</html>
